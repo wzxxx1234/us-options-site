@@ -88,7 +88,31 @@ async function paprikaCoins() {
   }
   return out;
 }
-const coinsAny = () => geckoCoins().catch((e) => paprikaCoins().catch((e2) => { throw new Error(e.message + '；' + e2.message); }));
+// 再不行：币的列表、市值、7 天走势沿用网站上的每日存档，只用交易所行情（币安、OKX，各一次请求）更新现价和 24 小时涨跌
+async function exchangeCoins() {
+  const base = ((await (await fetch(SITE + '/crypto.json', { cf: { cacheTtl: 300 } })).json()).coins) || [];
+  if (!base.length) throw new Error('没有每日存档');
+  const px = {};
+  try {
+    const r = await fetch('https://data-api.binance.vision/api/v3/ticker/24hr?type=MINI', { headers: { 'User-Agent': UA } });
+    if (r.ok) for (const x of await r.json()) if (x.symbol.endsWith('USDT') && +x.openPrice > 0) px[x.symbol.slice(0, -4)] = [+x.lastPrice, +x.openPrice];
+  } catch (e) { /* 换 OKX */ }
+  try {
+    const r = await fetch('https://www.okx.com/api/v5/market/tickers?instType=SPOT', { headers: { 'User-Agent': UA } });
+    if (r.ok) for (const x of (await r.json()).data || []) { const m = /^([A-Z0-9]+)-USDT$/.exec(x.instId); if (m && !px[m[1]] && +x.open24h > 0) px[m[1]] = [+x.last, +x.open24h]; }
+  } catch (e) { /* 都没有就算了 */ }
+  let n = 0;
+  const out = base.map((c) => {
+    const p = px[c[0]];
+    if (!p || !c[2] || Math.abs(p[0] / c[2] - 1) > 0.3) return c;      // 和存档差太多多半是同名的冷门交易对，不用
+    n++;
+    const k = p[0] / c[2];
+    return [c[0], c[1], r2(p[0], p[0] >= 1 ? 2 : 6), r2((p[0] / p[1] - 1) * 100), c[4], Math.round(c[5] * k), c[6], c[7], c[8] != null ? r2(((1 + c[8] / 100) * k - 1) * 100, 1) : null];
+  });
+  if (!n) throw new Error('交易所行情也取不到');
+  return out;
+}
+const coinsAny = () => geckoCoins().catch((e) => paprikaCoins().catch((e2) => exchangeCoins().catch((e3) => { throw new Error([e, e2, e3].map((x) => x.message).join('；')); })));
 
 async function geckoCoins() {
   const r = await fetch('https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=60&page=1&sparkline=true&price_change_percentage=24h,7d',
