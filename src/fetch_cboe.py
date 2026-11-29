@@ -898,6 +898,7 @@ def nasdaq_chain_json(sym, today, kind):
             d = (j or {}).get('data') or {}
             t = (d.get('table') or {}).get('rows') or []
             if t or off: break
+            if any(isinstance(m, dict) and m.get('code') == 1001 for m in ((j or {}).get('status') or {}).get('bCodeMessage') or []): break   # 没有这只，不用再试
             time.sleep(3 * (k + 1))
         if not t: break
         rows += t
@@ -905,7 +906,10 @@ def nasdaq_chain_json(sym, today, kind):
         if off >= int(d.get('totalRecord') or 0): break
     if not rows:
         codes = [m.get('code') for m in (((last or {}).get('status') or {}).get('bCodeMessage') or []) if isinstance(m, dict)]
-        if 1001 in codes: raise nodata('纳斯达克没有这只')
+        if 1001 in codes:
+            # IBIT、ETHA 这类信托型的现货 ETF，纳斯达克把它们归在股票里
+            if kind == 1: return nasdaq_chain_json(sym, today, 0)
+            raise nodata('纳斯达克没有这只')
         raise RuntimeError('纳斯达克暂时没有返回期权链')      # 没有 code 属性：算临时失败，最后会再重试
     root = sym.replace('.', '')
     oi = occ_series(sym)      # 有 OCC 的未平仓就用 OCC 的（纳斯达克的偏少）

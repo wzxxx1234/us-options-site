@@ -9,6 +9,7 @@
 // 新闻入口（只给自己的网站用，别的网站的浏览器读不到）：
 //   /news?s=AAPL  雅虎财经这只股票最新的英文新闻标题（缓存 5 分钟）
 //   /mkt          新浪财经 7×24 国际快讯（缓存 1 分钟）
+//   /crypto       加密货币：CoinGecko 前 20 个币的价格 + Deribit BTC/ETH 期权摘要（缓存 1 分钟）
 // 返回格式和网站里每天抓的一样：[[标题, 链接, UTC 时间 "YYYY-MM-DDTHH:MMZ"], ...]
 const REPO = 'wzxxx1234/us-options-site';
 const WORKFLOW = 'update.yml';
@@ -68,6 +69,96 @@ async function sinaFlash() {
   ]).filter((x) => x[0]);
 }
 
+// ---- 加密货币：CoinGecko 币价 + Deribit 期权（BTC、ETH）。在这里算好摘要，网页只拿几十 KB ----
+const STABLE = /^(usdt|usdc|dai|fdusd|usde|usds|tusd|pyusd|usd1|usdd|usdtb|usdf|gho|frax|lusd|susd|eurc|eure|busd|bsc-usd|usdx|rlusd|usdg|usdy|buidl|ousg|usyc|syrupusdc|susde|susds|xaut|paxg)$/;
+const WRAP = /wrapped|staked|bridged|liquid staking|restaked|binance-peg|tokenized|ondo us dollar|ether\.fi|lido|jito|coinbase wrapped/i;
+const r2 = (x, n = 2) => (x == null || !isFinite(x) ? null : +(+x).toFixed(n));
+
+async function geckoCoins() {
+  const r = await fetch('https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=60&page=1&sparkline=true&price_change_percentage=24h,7d',
+    { headers: { 'User-Agent': UA, Accept: 'application/json' } });
+  if (!r.ok) throw new Error('CoinGecko ' + r.status);
+  const out = [];
+  for (const c of await r.json()) {
+    const s = String(c.symbol || '').toLowerCase();
+    if (/[_.]/.test(s) || STABLE.test(s) || /^usd|usd$/.test(s) || WRAP.test(c.name || '') || /^(w|st|cb|we|ws|r|m)(btc|eth)$|^(steth|wsteth|weeth|reth|cbeth|meth|ezeth|rseth|wbeth|lbtc|solvbtc|jitosol|bnsol|msol)$/.test(s)) continue;
+    const p = (c.sparkline_in_7d || {}).price || [];
+    const sp = p.filter((_, i) => i % 3 === 0 || i === p.length - 1).map((x) => r2(x, x >= 100 ? 1 : x >= 1 ? 3 : 6));   // 7 天，3 小时一个点
+    out.push([s.toUpperCase(), c.name, c.current_price, r2(c.price_change_percentage_24h_in_currency), r2(c.price_change_percentage_7d_in_currency),
+      Math.round((c.market_cap || 0) / 1e6), Math.round((c.total_volume || 0) / 1e6), sp, r2(c.ath_change_percentage, 1)]);
+    if (out.length >= 20) break;
+  }
+  return out;
+}
+
+const MON = { JAN: 0, FEB: 1, MAR: 2, APR: 3, MAY: 4, JUN: 5, JUL: 6, AUG: 7, SEP: 8, OCT: 9, NOV: 10, DEC: 11 };
+const dbt = async (path) => {
+  const r = await fetch('https://www.deribit.com/api/v2/public/' + path, { headers: { 'User-Agent': UA } });
+  if (!r.ok) throw new Error('Deribit ' + r.status);
+  return (await r.json()).result;
+};
+
+async function deribit(cur) {
+  const now = Date.now();
+  const [book, dvd, idx] = await Promise.all([
+    dbt(`get_book_summary_by_currency?currency=${cur}&kind=option`),
+    dbt(`get_volatility_index_data?currency=${cur}&start_timestamp=${now - 90 * 864e5}&end_timestamp=${now}&resolution=1D`),
+    dbt(`get_index_price?index_name=${cur.toLowerCase()}_usd`),
+  ]);
+  const S = idx.index_price, ex = {}, all = [];
+  for (const b of book) {
+    const m = /^[A-Z]+-(\d{1,2})([A-Z]{3})(\d{2})-([\dd.]+)-([CP])$/.exec(b.instrument_name || '');
+    if (!m) continue;
+    const t = Date.UTC(2000 + +m[3], MON[m[2]], +m[1], 8);      // Deribit 到期交割：UTC 8:00（北京时间 16:00）
+    if (t <= now) continue;
+    const k = +m[4].replace('d', '.'), cp = m[5];
+    const o = { n: b.instrument_name, t, k, cp, oi: b.open_interest || 0, v: b.volume || 0, vu: b.volume_usd || 0, iv: b.mark_iv || 0, mk: (b.mark_price || 0) * S, F: b.underlying_price || S };
+    all.push(o); (ex[t] = ex[t] || []).push(o);
+  }
+  if (!all.length) throw new Error('Deribit 没有返回期权');
+  const sum = (L, f) => L.reduce((s, o) => s + f(o), 0);
+  const ivAt = (L, K, cp) => { const c = L.filter((o) => o.cp === cp && o.iv > 0); if (!c.length) return null; return c.reduce((a, o) => (Math.abs(o.k - K) < Math.abs(a.k - K) ? o : a)).iv; };
+  for (const t of Object.keys(ex)) if (!ex[t].some((o) => o.oi > 0)) delete ex[t];     // 刚挂牌、还没人持仓的到期日不算
+  if (!Object.keys(ex).length) throw new Error('Deribit 没有持仓数据');
+  const term = Object.keys(ex).map(Number).sort((a, b) => a - b).map((t) => {
+    const L = ex[t], F = L[0].F, d = (t - now) / 864e5;
+    const ks = [...new Set(L.map((o) => o.k))].sort((a, b) => a - b), atm = ks.reduce((a, k) => (Math.abs(k - F) < Math.abs(a - F) ? k : a), ks[0]);
+    const atmIv = ((ivAt(L, atm, 'C') || 0) + (ivAt(L, atm, 'P') || 0)) / ((ivAt(L, atm, 'C') ? 1 : 0) + (ivAt(L, atm, 'P') ? 1 : 0) || 1);
+    // 最大痛点：到期价落在哪个行权价，期权买方整体拿到的内在价值最少
+    let mp = null, best = Infinity;
+    for (const s of ks) { const pain = sum(L, (o) => o.oi * (o.cp === 'C' ? Math.max(s - o.k, 0) : Math.max(o.k - s, 0))); if (pain < best) { best = pain; mp = s; } }
+    const cw = L.filter((o) => o.cp === 'C' && o.k >= F).sort((a, b) => b.oi - a.oi)[0], pw = L.filter((o) => o.cp === 'P' && o.k <= F).sort((a, b) => b.oi - a.oi)[0];
+    const em = atmIv / 100 * Math.sqrt(d / 365);
+    return [new Date(t).toISOString().slice(0, 10), r2(d, 1), r2(atmIv, 1), r2(em * 100, 1), Math.round(S * em), mp,
+      cw ? [cw.k, Math.round(cw.oi)] : null, pw ? [pw.k, Math.round(pw.oi)] : null,
+      Math.round(sum(L.filter((o) => o.cp === 'C'), (o) => o.oi)), Math.round(sum(L.filter((o) => o.cp === 'P'), (o) => o.oi)),
+      Math.round(sum(L, (o) => o.oi) * S / 1e6), r2(F, 0)];
+  });
+  // 30 天左右那个到期日：价外 10% 的看跌 IV 减看涨 IV（正数 = 市场更怕跌）
+  const t30 = Object.keys(ex).map(Number).reduce((a, t) => (Math.abs((t - now) / 864e5 - 30) < Math.abs((a - now) / 864e5 - 30) ? t : a));
+  const L30 = ex[t30], F30 = L30[0].F, pi = ivAt(L30, F30 * 0.9, 'P'), ci = ivAt(L30, F30 * 1.1, 'C');
+  const C = all.filter((o) => o.cp === 'C'), P = all.filter((o) => o.cp === 'P');
+  const row = (o) => [o.n, o.cp, o.k, new Date(o.t).toISOString().slice(0, 10), r2(o.v, 1), Math.round(o.oi), r2(o.iv, 1), Math.round(o.mk), Math.round(o.vu)];
+  const top = [...all].sort((a, b) => b.vu - a.vu).slice(0, 10).map(row);
+  const unu = all.filter((o) => o.vu >= 3e5 && o.v >= 0.5 * Math.max(o.oi, 1)).sort((a, b) => b.vu - a.vu).slice(0, 8).map(row);   // 成交超过未平仓一半、且成交额 ≥ 30 万美元
+  const dv = (dvd.data || []).map((x) => [new Date(x[0]).toISOString().slice(0, 10), x[4]]);
+  return {
+    S: r2(S, 2), dvol: dv.length ? dv[dv.length - 1][1] : null, dvp: dv.length > 1 ? dv[dv.length - 2][1] : null, dvh: dv.slice(-90),
+    vc: r2(sum(C, (o) => o.v), 0), vp: r2(sum(P, (o) => o.v), 0), vu: Math.round(sum(all, (o) => o.vu) / 1e6),
+    oc: Math.round(sum(C, (o) => o.oi)), op: Math.round(sum(P, (o) => o.oi)), on: Math.round(sum(all, (o) => o.oi) * S / 1e6),
+    sk: pi != null && ci != null ? [new Date(t30).toISOString().slice(0, 10), r2(pi, 1), r2(ci, 1), r2(pi - ci, 1)] : null,
+    term, top, unu, n: all.length,
+  };
+}
+
+async function cryptoAll() {
+  const [coins, btc, eth] = await Promise.allSettled([geckoCoins(), deribit('BTC'), deribit('ETH')]);
+  const ok = (x) => (x.status === 'fulfilled' ? x.value : null);
+  if (!ok(coins) && !ok(btc) && !ok(eth)) throw new Error('加密数据都取不到');
+  return { t: new Date().toISOString().slice(0, 16) + 'Z', coins: ok(coins) || [], opt: { BTC: ok(btc), ETH: ok(eth) },
+    err: [coins, btc, eth].filter((x) => x.status === 'rejected').map((x) => String(x.reason && x.reason.message || x.reason)) };
+}
+
 // 同一个请求几分钟内只真正去取一次（Cloudflare 边缘缓存）
 async function cached(url, ttl, make, ctx) {
   const cache = caches.default, key = new Request(url);
@@ -92,6 +183,7 @@ export default {
         if (!/^[A-Z][A-Z0-9-]{0,9}$/.test(s)) return new Response('[]', { status: 400, headers: h });
         return new Response(await cached(`https://cache.local/news/${s}`, 300, () => yahooNews(s), ctx), { headers: h });
       }
+      if (u.pathname === '/crypto') return new Response(await cached('https://cache.local/crypto', 60, cryptoAll, ctx), { headers: h });
       if (u.pathname === '/mkt') return new Response(await cached('https://cache.local/mkt', 60, sinaFlash, ctx), { headers: h });
     } catch (e) {
       return new Response(JSON.stringify({ error: String(e.message || e) }), { status: 502, headers: h });

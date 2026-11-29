@@ -1108,6 +1108,29 @@ dd,.up,.dn,.etf .ost,.idx dd{font-variant-numeric:tabular-nums lining-nums}
   .tmap i,.drawer,.drawer.on,.side,.side.on,.views .ind{transition:none!important}
   ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}
 }
+
+/* ---- 加密 ---- */
+.crn{font-style:normal;font-family:var(--f-latin);color:var(--ochre-ink);margin-right:8px;font-weight:400}
+.crnote{font-size:12.5px;color:var(--muted);line-height:1.65;margin:4px 0 12px}
+.crg{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));border-top:2px solid var(--rule);border-left:1px solid var(--hair)}
+.crc{padding:11px 13px 10px;border-bottom:1px solid var(--hair);border-right:1px solid var(--hair);min-width:0}
+.crc-h{display:flex;align-items:baseline;gap:7px;min-width:0}.crc-h b{font-family:var(--f-latin);font-size:15px;letter-spacing:.02em}
+.crc-h span{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.crc-h i{margin-left:auto;font-style:normal;font-size:11px;color:var(--muted);font-family:var(--f-mono)}
+.crc .px{margin:5px 0 1px;font-family:var(--f-mono);font-size:20px;font-variant-numeric:tabular-nums;line-height:1.2}
+.crc .ch{display:flex;gap:12px;font-family:var(--f-mono);font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap}.crc .ch span{color:var(--muted);margin-right:-6px}
+.crc dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:1px 10px;margin:6px 0 0;font-size:12px;color:var(--muted)}.crc dd{margin:0;text-align:right;font-family:var(--f-mono);font-variant-numeric:tabular-nums;color:var(--ink)}
+.spark.up path{stroke:var(--gain)}.spark.up circle{fill:var(--gain)}.spark.dn path{stroke:var(--loss)}.spark.dn circle{fill:var(--loss)}
+.crbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 10px}
+.crst{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));border-top:2px solid var(--rule);border-left:1px solid var(--hair);margin:0 0 6px}
+.crst>div{padding:9px 12px;border-bottom:1px solid var(--hair);border-right:1px solid var(--hair);min-width:0}
+.crst b{display:block;font-family:var(--f-mono);font-size:18px;font-weight:500;font-variant-numeric:tabular-nums;line-height:1.3}.crst b small{font-size:12px;margin-left:5px}
+.crst span{display:block;font-size:11.5px;color:var(--muted);line-height:1.45}
+.crst .spark{margin:3px 0 0}
+.crtab{min-width:820px}.crtab td,.crtab th{white-space:nowrap}.crtab tbody tr{cursor:default}.crtab.go tbody tr{cursor:pointer}
+.crcmp{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0;border-top:2px solid var(--rule);border-left:1px solid var(--hair);margin:0 0 12px}
+.crcmp>div{padding:10px 13px;border-bottom:1px solid var(--hair);border-right:1px solid var(--hair);font-size:13px;line-height:1.6}.crcmp b{font-family:var(--f-mono);font-size:16px;font-weight:500}
+.crlive{display:inline-block;width:7px;height:7px;margin-right:6px;background:var(--gain);vertical-align:1px}.crlive.off{background:var(--muted)}
+@media (max-width:600px){.crg{grid-template-columns:repeat(2,minmax(0,1fr))}.crc{padding:9px 10px}.crc .px{font-size:17px}.crc .ch{gap:8px;font-size:12px}.crc dl{display:none}.crst{grid-template-columns:repeat(2,minmax(0,1fr))}.crst b{font-size:16px}}
 </style>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="icg-up" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--gain);stop-opacity:.32"/><stop offset="1" style="stop-color:var(--gain);stop-opacity:0"/></linearGradient><linearGradient id="icg-dn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--loss);stop-opacity:.3"/><stop offset="1" style="stop-color:var(--loss);stop-opacity:0"/></linearGradient></defs></svg>
@@ -1149,6 +1172,7 @@ dd,.up,.dn,.etf .ost,.idx dd{font-variant-numeric:tabular-nums lining-nums}
       <button role="tab" id="tab-trade" data-v="trade">期权</button>
       <button role="tab" id="tab-small" data-v="small">小盘</button>
       <button role="tab" id="tab-ipo" data-v="ipo">新股</button>
+      <button role="tab" id="tab-crypto" data-v="crypto">加密</button>
       <button role="tab" id="tab-watch" data-v="watch">自选</button>
       <button role="tab" id="tab-guide" data-v="guide">入门</button>
       <button role="tab" id="tab-audit" data-v="audit">核查记录</button>
@@ -1406,7 +1430,7 @@ document.addEventListener('keydown',e=>{
 });
 
 /* ---- 栏目 ---- */
-const VIEWS=['companies','etf','indices','trade','small','ipo','watch','guide','audit'];
+const VIEWS=['companies','etf','indices','trade','small','ipo','crypto','watch','guide','audit'];
 function moveInd(){const b=$('#tab-'+st.view),ind=$('#ind');if(!b||!ind)return;const x=b.offsetLeft,w=b.offsetWidth,px=ind._x,pw=ind._w,set=(l,ww)=>{ind.style.transform=`translateX(${l}px)`;ind.style.width=ww+'px'};
   ind._x=x;ind._w=w;clearTimeout(ind._t);
   if(px==null||reduce||(px===x&&pw===w)){set(x,w);return}
@@ -1514,7 +1538,7 @@ function render0(){
     $('#sort').value=st.sort;$('#side').scrollTop=sy;
     const more=$('#more');if(more&&'IntersectionObserver'in window){io=new IntersectionObserver(en=>{if(en[0].isIntersecting)showMore()},{rootMargin:'500px'});io.observe(more)}
   }else{if(sheetOpen)$('#scrim').classList.remove('on');
-    m.innerHTML=st.view==='etf'?etfHTML():st.view==='indices'?indicesHTML():st.view==='trade'?tradeHTML():st.view==='watch'?watchHTML():st.view==='small'?smallHTML():st.view==='ipo'?ipoHTML():st.view==='guide'?GUIDE:AUDIT;if(st.view==='small')initSmall();if(st.view==='ipo')initIpo();if(st.view==='trade'){initTrade();tick()}}
+    m.innerHTML=st.view==='etf'?etfHTML():st.view==='indices'?indicesHTML():st.view==='trade'?tradeHTML():st.view==='watch'?watchHTML():st.view==='small'?smallHTML():st.view==='ipo'?ipoHTML():st.view==='crypto'?cryptoHTML():st.view==='guide'?GUIDE:AUDIT;if(st.view==='small')initSmall();if(st.view==='ipo')initIpo();if(st.view==='trade'){initTrade();tick()}}
 }
 function showMore(){const more=$('#more');if(!more)return;const from=st.shown;st.shown+=36;
   $('#rows').insertAdjacentHTML('beforeend',RES.slice(from,st.shown).map((i,n)=>st.mode==='table'?rowHTML(i):cardHTML(i,Math.min(n,14))).join(''));
@@ -1925,6 +1949,7 @@ $('#main').addEventListener('click',e=>{const T=e.target;let b;
   if(b=T.closest('[data-goor]')){clearAll();st.orank=b.dataset.goor;st.sort='v';setView('companies');return}
   if(b=T.closest('[data-lb]')){st[b.dataset.lb]=st[b.dataset.lb]===b.dataset.v?'':b.dataset.v;st.lshown=30;$('#lb').innerHTML=lbHTML();return}
   if(T.closest('#lb-more')){st.lshown+=50;$('#lb').innerHTML=lbHTML();return}
+  if(b=T.closest('[data-crc]')){CR.cur=b.dataset.crc;render();return}
   if(b=T.closest('[data-lt]')){const t=b.dataset.lt;if(IXN[t]){setQ('');setView('indices')}else if(CI.has(t))openDrawer(CI.get(t));else goETF(t);return}
   if(b=T.closest('[data-i]')){if(selecting()&&!T.closest('button'))return;openDrawer(+b.dataset.i)}});
 $('#main').addEventListener('change',e=>{const t=e.target;if(t.id==='sort'){st.sort=t.value;render()}else if(t.id==='esort'){st.esort=t.value;st.eshown=50;render()}else if(t.id==='wsort'){st.wsort=t.value;render()}else if(t.id==='lsort'){st.lsort=t.value;st.lshown=30;$('#lb').innerHTML=lbHTML()}});
@@ -2521,6 +2546,67 @@ async function liveMkt(){const box=$('#fnews-box');if(!box||document.hidden)retu
 setInterval(liveMkt,90000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)liveMkt()});
 layoutMap();paintLegend();dataAlert();renderFocus();countUp();liveMkt();
 if(intro())setTimeout(()=>document.documentElement.classList.remove('intro'),MS('--t-slow')*3);
+/* ---- 加密：每日存档 crypto.json（打开这个栏目才读）+ Cloudflare Worker /crypto 实时（缓存 1 分钟，页面开着、停在这个栏目时每 60 秒刷新） ---- */
+const CR={d:null,h:{},live:false,loading:false,err:false,cur:'BTC',at:0};
+const CRN={BTC:'比特币',ETH:'以太坊',XRP:'瑞波币',BNB:'币安币',SOL:'Solana',TRX:'波场',DOGE:'狗狗币',ADA:'艾达币',HYPE:'Hyperliquid',LINK:'Chainlink',XLM:'恒星币',BCH:'比特币现金',LTC:'莱特币',AVAX:'雪崩',SUI:'Sui',TON:'Toncoin',HBAR:'Hedera',DOT:'波卡',SHIB:'柴犬币',XMR:'门罗币',ZEC:'大零币',UNI:'Uniswap',NEAR:'NEAR',ETC:'以太经典',PEPE:'Pepe',AAVE:'Aave',APT:'Aptos',ICP:'互联网计算机',TAO:'Bittensor',CRO:'Cronos',ONDO:'Ondo',ENA:'Ethena',MNT:'Mantle',KAS:'Kaspa',POL:'Polygon',ATOM:'Cosmos',FIL:'Filecoin',ARB:'Arbitrum',ALGO:'Algorand',VET:'唯链',RENDER:'Render',WLD:'Worldcoin'};
+// 美股里和加密货币有关、网站有期权数据的（第二列：主要跟哪个币）
+const CRUS=[['IBIT','BTC','比特币现货 ETF（贝莱德）'],['FBTC','BTC','比特币现货 ETF（富达）'],['GBTC','BTC','比特币现货 ETF（灰度）'],['BITB','BTC','比特币现货 ETF（Bitwise）'],['BITO','BTC','比特币期货 ETF'],['ETHA','ETH','以太坊现货 ETF（贝莱德）'],['ETHE','ETH','以太坊现货 ETF（灰度）'],
+  ['MSTR','BTC','Strategy：大量持有比特币'],['COIN','BTC','Coinbase：加密货币交易所'],['HOOD','BTC','Robinhood：券商，也做加密交易'],['CRCL','','Circle：USDC 稳定币发行方'],['GLXY','BTC','Galaxy Digital：加密金融服务'],['BMNR','ETH','大量持有以太坊'],['SBET','ETH','大量持有以太坊'],
+  ['MARA','BTC','比特币矿企'],['RIOT','BTC','比特币矿企'],['CLSK','BTC','比特币矿企'],['HUT','BTC','比特币矿企'],['CIFR','BTC','比特币矿企'],['WULF','BTC','比特币矿企'],['BTDR','BTC','比特币矿企、矿机'],['IREN','BTC','比特币矿企'],['CORZ','BTC','比特币矿企']];
+function crLoad(){if(CR.d||CR.loading)return;CR.loading=true;
+  fetch('crypto.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{CR.h=j.h||{};if(!CR.d)CR.d=j}).catch(()=>{}).finally(()=>{CR.loading=false;if(!CR.d&&CR.at)CR.err=true;if(st.view==='crypto')render()});
+  crLive()}
+async function crLive(){if(document.hidden)return;CR.at=Date.now();const ac=new AbortController(),to=setTimeout(()=>ac.abort(),10000);
+  try{const r=await fetch(NAPI+'/crypto',{signal:ac.signal});if(!r.ok)throw 0;const j=await r.json();if(!j||!j.t||!j.opt)throw 0;
+    const o=CR.d;if(o){if(!(j.coins||[]).length)j.coins=o.coins;for(const k of['BTC','ETH'])if(!j.opt[k]&&o.opt)j.opt[k]=o.opt[k]}
+    const prev=CR.d;CR.d=j;CR.live=true;CR.err=false;if(st.view==='crypto'){render();crFlash(prev)}}
+  catch(e){if(!CR.d&&!CR.loading){CR.err=true;if(st.view==='crypto')render()}}finally{clearTimeout(to)}}
+function crFlash(prev){if(!prev||!prev.coins)return;const P=new Map(prev.coins.map(c=>[c[0],c[2]]));
+  $$('#main [data-crp]').forEach(el=>{const s=el.dataset.crp,c=CR.d.coins.find(x=>x[0]===s);if(c&&P.has(s)&&P.get(s)!==c[2])flash(el.closest('.crc'),c[2]>P.get(s))})}
+setInterval(()=>{if(st.view==='crypto')crLive()},60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&st.view==='crypto'&&Date.now()-CR.at>30000)crLive()});
+const crP=v=>v==null?'—':'$'+(v>=1000?v.toLocaleString('en-US',{maximumFractionDigits:v>=1e4?0:2}):v>=1?v.toFixed(2):v.toPrecision(4));
+const crK=v=>v==null?'—':v.toLocaleString('en-US',{maximumFractionDigits:0});
+const crC=(v,s='%')=>v==null?'<span class="mu">—</span>':`<b class="${v>0?'up':v<0?'dn':''}">${v>0?'+':''}${v.toFixed(2)}${s}</b>`;
+const crM=m=>m==null?'—':m<100?'$'+Math.round(m*100)+' 万':fmtCap(m/100);      // 百万美元 → 万 / 亿
+const crT=t=>{try{return new Date(t).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})}catch(e){return t}};
+const crD=d=>(+d.slice(5,7))+'/'+(+d.slice(8));
+function crCoin(c,n){const [s,en,px,c24,c7,mc,tv,sp,ath]=c,zh=CRN[s];
+  return `<article class="crc" style="--n:${Math.min(n,14)}"><div class="crc-h"><b>${esc(s)}</b><span>${esc(zh||en)}</span><i>#${n+1}</i></div><div class="px" data-crp="${esc(s)}">${crP(px)}</div>
+  <div class="ch"><span>24h</span>${crC(c24)}<span>7日</span>${crC(c7)}</div>${sp&&sp.length>2?spark(sp,180,30,(c7||0)>=0?'up':'dn'):''}
+  <dl><dt>市值</dt><dd>${crM(mc)}</dd><dt>24h 成交额</dt><dd>${crM(tv)}</dd><dt>距历史最高</dt><dd>${ath!=null?ath.toFixed(1)+'%':'—'}</dd></dl></article>`}
+function crOpt(k){const o=CR.d.opt[k];if(!o)return `<div class="empty"><b>${k} 期权数据这次没取到</b>稍后会自动再试。</div>`;
+  const H=CR.h[k]||[],dv=o.dvh||[],dch=o.dvol!=null&&o.dvp!=null?o.dvol-o.dvp:null,vt=o.vc+o.vp,unit=k==='BTC'?'1 张 = 1 BTC':'1 张 = 1 ETH';
+  const near=o.term.filter(r=>r[1]<=45),big=near.length?near.reduce((a,r)=>r[10]>a[10]?r:a):null,t30=o.term.reduce((a,r)=>Math.abs(r[1]-30)<Math.abs(a[1]-30)?r:a,o.term[0]);
+  const st1=[[crP(o.S),`${k} 指数价格（Deribit）`],
+    [`${o.dvol!=null?o.dvol.toFixed(1):'—'}${dch!=null?`<small class="${dch>0?'up':dch<0?'dn':''}">${dch>0?'+':''}${dch.toFixed(1)}</small>`:''}`,`DVOL：${k} 未来 30 天隐含波动率指数（相当于加密版 VIX），小字是比前一天${dv.length>2?'；下图近 '+dv.length+' 天':''}`,dv.length>2?spark(dv.map(x=>x[1]),150,26,'iv'):''],
+    [t30?`±${t30[3]}%`:'—',t30?`${crD(t30[0])} 到期（${Math.round(t30[1])} 天）的预期波动，约 ±${crP(t30[4])}，平值 IV ${t30[2]}%`:''],
+    [`${crK(vt)} 张`,`24 小时期权成交，成交额约 ${crM(o.vu)}；${unit}${H.length>2?'；下图每天一笔':''}`,H.length>2?spark(H.map(x=>x[2]),150,26,''):''],
+    [o.vc?(o.vp/o.vc).toFixed(2):'—',`看跌 / 看涨 成交比（24 小时）：大于 1 看跌成交更多`],
+    [`${crK(o.oc+o.op)} 张`,`未平仓合约，名义价值约 ${crM(o.on)}；看跌 / 看涨 ${o.oc?(o.op/o.oc).toFixed(2):'—'}`],
+    [o.sk?`${o.sk[3]>0?'+':''}${o.sk[3]}`:'—',o.sk?`偏度：${crD(o.sk[0])} 到期，价外 10% 看跌 IV ${o.sk[1]}% 减看涨 ${o.sk[2]}%。正数 = 市场更愿意花钱防跌`:'偏度这次算不出来'],
+    [big?crD(big[0]):'—',big?`45 天内持仓最大的到期日（${crM(big[10])}），最大痛点 ${crP(big[5])}${big[6]?`，看涨墙 ${crP(big[6][0])}`:''}${big[7]?`，看跌墙 ${crP(big[7][0])}`:''}`:'']];
+  const head=`<div class="crst">${st1.map(([b,s,g])=>`<div><b>${b}</b><span>${s}</span>${g||''}</div>`).join('')}</div>`;
+  const term=`<h3 class="smh2" style="font-size:16px">期限结构<small>每个到期日：Deribit 在北京时间 16:00 交割；预期波动按平值 IV 算，约 68% 的概率落在这个范围内</small></h3>
+  <div class="tbl-wrap"><table class="smtab crtab"><thead><tr><th>到期日</th><th class="num">剩余天数</th><th class="num">平值 IV</th><th class="num">预期波动</th><th class="num">最大痛点</th><th class="num">看涨墙（未平仓）</th><th class="num">看跌墙（未平仓）</th><th class="num">未平仓 看涨 / 看跌</th><th class="num">名义价值</th></tr></thead>
+  <tbody>${o.term.map(r=>`<tr${big&&r[0]===big[0]?' class="hi"':''}><td>${r[0]}</td><td class="num">${r[1]<1?'今天':Math.round(r[1])}</td><td class="num">${r[2]}%</td><td class="num">±${r[3]}%<span class="mu"> ±${crP(r[4])}</span></td><td class="num">${crP(r[5])}</td><td class="num">${r[6]?crP(r[6][0])+'<span class="mu"> '+crK(r[6][1])+'</span>':'—'}</td><td class="num">${r[7]?crP(r[7][0])+'<span class="mu"> '+crK(r[7][1])+'</span>':'—'}</td><td class="num">${crK(r[8])} / ${crK(r[9])}</td><td class="num">${crM(r[10])}</td></tr>`).join('')}</tbody></table></div>`;
+  const ctab=(L,cap)=>`<div class="tbl-wrap"><table class="smtab crtab"><thead><tr><th>合约</th><th>类型</th><th class="num">行权价</th><th>到期</th><th class="num">24h 成交（张）</th><th class="num">未平仓</th><th class="num">IV</th><th class="num">每张权利金</th><th class="num">成交额</th></tr></thead><tbody>${L.map(r=>`<tr><td class="nw"><span class="lbtk">${esc(r[0])}</span></td><td>${r[1]==='C'?'看涨':'看跌'}</td><td class="num">${crP(r[2])}</td><td>${r[3]}</td><td class="num">${crK(r[4])}</td><td class="num">${crK(r[5])}</td><td class="num">${r[6]}%</td><td class="num">${crP(r[7])}</td><td class="num">${crP(r[8])}</td></tr>`).join('')}</tbody></table></div>${cap||''}`;
+  return head+term+`<h3 class="smh2" style="font-size:16px">成交最多的合约<small>按 24 小时成交额排序</small></h3>${o.top.length?ctab(o.top):'<p class="crnote">暂时没有成交。</p>'}
+  <h3 class="smh2" style="font-size:16px">异常放量<small>24 小时成交超过未平仓的一半，且成交额不少于 30 万美元</small></h3>${o.unu.length?ctab(o.unu):'<p class="crnote">现在没有符合条件的合约。</p>'}`}
+function crUS(){const L=CRUS.filter(r=>O[r[0]]);if(!L.length)return '<p class="crnote">期权数据里暂时没有这些标的。</p>';
+  const dv=k=>{const o=CR.d.opt[k];return o&&o.dvol!=null?o.dvol:null},iv=t=>O[t]&&O[t][10]>0?O[t][10]:null;
+  const cmp=[['IBIT','BTC'],['ETHA','ETH']].filter(([t,k])=>iv(t)!=null&&dv(k)!=null).map(([t,k])=>`<div><b>${t}</b> IV ${Math.round(iv(t))}% <span class="mu">·</span> <b>${k}</b> DVOL ${dv(k).toFixed(1)}<br><span class="mu">${t} 的 IV 是美东 ${ODATE} 收盘时的（30 天），DVOL 是${CR.live?'现在的':'存档时的'}。两者通常接近；${t} 明显偏高时，美股期权比币本身的期权贵。</span></div>`).join('');
+  return (cmp?`<div class="crcmp">${cmp}</div>`:'')+`<div class="tbl-wrap"><table class="smtab crtab go"><thead><tr><th>代码</th><th>是什么</th><th class="num">现价</th><th class="num">涨跌</th><th class="num">期权成交</th><th class="num">IV</th><th class="num">P/C</th><th class="num">预期波动</th></tr></thead>
+  <tbody>${L.map(([t,k,d])=>{const o=O[t];return `<tr data-lt="${esc(t)}"><td class="nw"><span class="lbtk">${esc(t)}</span></td><td>${esc(d)}</td><td class="num">${o[5]?'$'+(+o[5]).toFixed(2):'—'}</td><td class="num">${nz(o[6])?`<span class="${o[6]>0?'up':o[6]<0?'dn':''}">${o[6]>0?'+':''}${(+o[6]).toFixed(2)}%</span>`:'—'}</td><td class="num">${fmtN(o[0])} 张</td><td class="num">${iv(t)!=null?Math.round(iv(t))+'%':'—'}</td><td class="num">${nz(o[3])?o[3].toFixed(2):'—'}</td><td class="num">${o[17]?'±'+o[17][2]+'%':'—'}</td></tr>`}).join('')}</tbody></table></div>
+  <p class="crnote">数据：${OSRC2}，美东 ${ODATE} 收盘，和网站其他期权数据一样每天收盘后更新。点一行看这只的期权详情。</p>`}
+function cryptoHTML(){
+  if(!CR.d){crLoad();return `<div class="empty"><b>${CR.err?'加密货币数据暂时读不到':'正在读取加密货币数据…'}</b>${CR.err?'实时数据和每日存档都没取到。请用线上网址打开，或稍后再试。':''}</div>`}
+  const D=CR.d,k=CR.cur in D.opt?CR.cur:'BTC';
+  return `<div class="smhead"><h2>加密货币<small><i class="crlive${CR.live?'':' off'}"></i>${CR.live?'实时':'每日存档'} · 北京时间 ${crT(D.t)}</small></h2>
+  <p>币价来自 CoinGecko（按市值排，去掉了稳定币和包装币），期权来自 Deribit（全球最大的加密期权交易所）。打开这个栏目时实时获取，停在这里每分钟刷新一次；实时取不到时显示每天存的那份。加密货币 24 小时交易，涨跌按最近 24 小时算。Deribit 不对美国居民开放，这里的期权数据只用来看市场情绪和波动率；能在美股账户里交易的是最下面的 ETF 和股票。不构成投资建议。</p></div>
+  <h2 class="smh2"><em class="crn">01</em>币价<small>市值前 ${D.coins.length} · 小图是近 7 天走势</small></h2>${D.coins.length?`<div class="crg">${D.coins.map(crCoin).join('')}</div>`:'<p class="crnote">币价这次没取到，稍后会自动再试。</p>'}
+  <h2 class="smh2"><em class="crn">02</em>BTC / ETH 期权<small>Deribit</small></h2><div class="crbar"><span class="toggle">${['BTC','ETH'].map(x=>`<button data-crc="${x}" aria-pressed="${x===k}">${x==='BTC'?'比特币 BTC':'以太坊 ETH'}</button>`).join('')}</span>${D.opt[k]?`<span class="mu" style="font-size:12px">${D.opt[k].n} 个合约 · ${D.opt[k].term.length} 个到期日</span>`:''}</div>${crOpt(k)}
+  <h2 class="smh2"><em class="crn">03</em>美股里的加密标的<small>有期权、能在美股账户交易</small></h2>${crUS()}`}
 setView(readURL(),true);
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(moveInd);
 </script>
