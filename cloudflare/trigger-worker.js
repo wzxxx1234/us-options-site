@@ -74,6 +74,22 @@ const STABLE = /^(usdt|usdc|dai|fdusd|usde|usds|tusd|pyusd|usd1|usdd|usdtb|usdf|
 const WRAP = /wrapped|staked|bridged|liquid staking|restaked|binance-peg|tokenized|ondo us dollar|ether\.fi|lido|jito|coinbase wrapped/i;
 const r2 = (x, n = 2) => (x == null || !isFinite(x) ? null : +(+x).toFixed(n));
 
+// 币价备用：CoinPaprika（CoinGecko 对 Cloudflare 的共享 IP 常常限流 429）。没有 7 天走势小图，网页会沿用每日存档里的
+async function paprikaCoins() {
+  const r = await fetch('https://api.coinpaprika.com/v1/tickers?limit=80', { headers: { 'User-Agent': UA, Accept: 'application/json' } });
+  if (!r.ok) throw new Error('CoinPaprika ' + r.status);
+  const out = [];
+  for (const c of (await r.json()).sort((a, b) => (a.rank || 1e9) - (b.rank || 1e9))) {
+    const s = String(c.symbol || '').toLowerCase(), q = (c.quotes || {}).USD || {};
+    if (!q.price || /[_.]/.test(s) || STABLE.test(s) || /^usd|usd$/.test(s) || WRAP.test(c.name || '') || /^(w|st|cb|we|ws|r|m)(btc|eth)$|^(steth|wsteth|weeth|reth|cbeth|meth|ezeth|rseth|wbeth|lbtc|solvbtc|jitosol|bnsol|msol)$/.test(s)) continue;
+    out.push([s.toUpperCase(), c.name, r2(q.price, q.price >= 1 ? 2 : 6), r2(q.percent_change_24h), r2(q.percent_change_7d),
+      Math.round((q.market_cap || 0) / 1e6), Math.round((q.volume_24h || 0) / 1e6), [], r2(q.percent_from_price_ath, 1)]);
+    if (out.length >= 20) break;
+  }
+  return out;
+}
+const coinsAny = () => geckoCoins().catch((e) => paprikaCoins().catch((e2) => { throw new Error(e.message + '；' + e2.message); }));
+
 async function geckoCoins() {
   const r = await fetch('https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=60&page=1&sparkline=true&price_change_percentage=24h,7d',
     { headers: { 'User-Agent': UA, Accept: 'application/json' } });
@@ -152,7 +168,7 @@ async function deribit(cur) {
 }
 
 async function cryptoAll() {
-  const [coins, btc, eth] = await Promise.allSettled([geckoCoins(), deribit('BTC'), deribit('ETH')]);
+  const [coins, btc, eth] = await Promise.allSettled([coinsAny(), deribit('BTC'), deribit('ETH')]);
   const ok = (x) => (x.status === 'fulfilled' ? x.value : null);
   if (!ok(coins) && !ok(btc) && !ok(eth)) throw new Error('加密数据都取不到');
   return { t: new Date().toISOString().slice(0, 16) + 'Z', coins: ok(coins) || [], opt: { BTC: ok(btc), ETH: ok(eth) },

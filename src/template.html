@@ -2558,7 +2558,7 @@ function crLoad(){if(CR.d||CR.loading)return;CR.loading=true;
   crLive()}
 async function crLive(){if(document.hidden)return;CR.at=Date.now();const ac=new AbortController(),to=setTimeout(()=>ac.abort(),10000);
   try{const r=await fetch(NAPI+'/crypto',{signal:ac.signal});if(!r.ok)throw 0;const j=await r.json();if(!j||!j.t||!j.opt)throw 0;
-    const o=CR.d;if(o){if(!(j.coins||[]).length)j.coins=o.coins;for(const k of['BTC','ETH'])if(!j.opt[k]&&o.opt)j.opt[k]=o.opt[k]}
+    const o=CR.d;if(o){if(!(j.coins||[]).length)j.coins=o.coins;else{const sp=new Map((o.coins||[]).map(c=>[c[0],c[7]]));j.coins.forEach(c=>{if(!(c[7]||[]).length&&sp.get(c[0]))c[7]=sp.get(c[0])})}for(const k of['BTC','ETH'])if(!j.opt[k]&&o.opt)j.opt[k]=o.opt[k]}
     const prev=CR.d;CR.d=j;CR.live=true;CR.err=false;if(st.view==='crypto'){render();crFlash(prev)}}
   catch(e){if(!CR.d&&!CR.loading){CR.err=true;if(st.view==='crypto')render()}}finally{clearTimeout(to)}}
 function crFlash(prev){if(!prev||!prev.coins)return;const P=new Map(prev.coins.map(c=>[c[0],c[2]]));
