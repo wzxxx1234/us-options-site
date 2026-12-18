@@ -80,8 +80,7 @@ def market_caps(tickers):
     out, src = {}, 'data/mcap.json'
     try:
         req = urllib.request.Request('https://api.nasdaq.com/api/screener/stocks?tableonly=true&limit=10000&download=true',
-                                     headers={'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/120 Safari/537.36',
-                                              'Accept': 'application/json'})
+                                     headers=NQ)      # 纳斯达克要完整的浏览器请求头
         with urllib.request.urlopen(req, timeout=60) as r:
             rows = json.loads(r.read())['data']['rows']
         for row in rows:
@@ -104,17 +103,21 @@ def market_caps(tickers):
 def earnings(days=28):
     """未来 days 天内的财报日：{代码: [日期, 'pre'|'post'|'']}。"""
     out, d0 = {}, datetime.date.today()
-    hdr = {'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/120 Safari/537.36',
-           'Accept': 'application/json'}
+    hdr = NQ      # 纳斯达克要完整的浏览器请求头，否则不回应
     for k in range(days):
         day = d0 + datetime.timedelta(days=k)
         if day.weekday() >= 5: continue
-        try:
-            req = urllib.request.Request(f'https://api.nasdaq.com/api/calendar/earnings?date={day.isoformat()}', headers=hdr)
-            with urllib.request.urlopen(req, timeout=40) as r:
-                rows = (json.loads(r.read()).get('data') or {}).get('rows') or []
-        except Exception as e:
-            print('财报日历取不到', day, e, flush=True); continue
+        rows = None
+        for k2 in range(3):      # 偶尔连接被断开，隔几秒再试
+            try:
+                req = urllib.request.Request(f'https://api.nasdaq.com/api/calendar/earnings?date={day.isoformat()}', headers=hdr)
+                with urllib.request.urlopen(req, timeout=40) as r:
+                    rows = (json.loads(r.read()).get('data') or {}).get('rows') or []
+                break
+            except Exception as e:
+                if k2 == 2: print('财报日历取不到', day, e, flush=True)
+                else: time.sleep(3 * (k2 + 1))
+        if rows is None: continue
         for row in rows:
             t = (row.get('symbol') or '').replace('/', '.')
             tm = row.get('time') or ''
