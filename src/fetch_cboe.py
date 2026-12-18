@@ -774,7 +774,10 @@ def est_iv30(by, px, today):
     for ex, strikes in by.items():
         days = (ex - today).days
         if days < 7: continue
-        both = [k for k, v in strikes.items() if 'C' in v and 'P' in v and all(x > 0 for x in v['C'] + v['P'])]
+        mid = lambda v: (v[0] + v[1]) / 2
+        # 看涨减看跌应约等于 现价 − 行权价（买卖权平价）；差太多的是调整过的非标准合约或乱报价，不用
+        both = [k for k, v in strikes.items() if 'C' in v and 'P' in v and all(x > 0 for x in v['C'] + v['P'])
+                and abs(k - px) <= 0.1 * px and abs((mid(v['C']) - mid(v['P'])) - (px - k)) <= 0.05 * px]
         if not both or not px: continue
         k = min(both, key=lambda k: abs(k - px))
         s = sum((strikes[k][c][0] + strikes[k][c][1]) / 2 for c in 'CP')
