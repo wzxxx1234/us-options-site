@@ -7,6 +7,7 @@
   - 每只标的期权链  https://cdn.cboe.com/api/global/delayed_quotes/options/<代码>.json
 这些接口 Cboe 没有正式公开说明，格式可能随时变化。
 """
+import socket
 import csv, io, json, os, re, sys, time, datetime, threading, urllib.request, urllib.parse
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
@@ -194,8 +195,13 @@ def translate(titles, old=None, budget=4800):
 
 # ---------- 分时走势：个股和 ETF 用纳斯达克的 1 分钟线，指数用 Cboe 的；压缩成 5 分钟一个点 ----------
 # （Cboe 的个股分时文件只有热门股是当天的，冷门股常停在几天前，所以不用）
-NQ = {'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/124 Safari/537.36',
-      'Accept': 'application/json'}
+# 纳斯达克（Akamai）从 2026-12 起只回应带完整浏览器请求头的请求（缺 sec-* 这些头会一直不回应，直到超时）
+NQ = {'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+      'Accept': 'application/json, text/plain, */*', 'Accept-Language': 'en-US,en;q=0.9',
+      'Origin': 'https://www.nasdaq.com', 'Referer': 'https://www.nasdaq.com/',
+      'sec-ch-ua': '"Chromium";v="131", "Not_A Brand";v="24"', 'sec-ch-ua-mobile': '?0', 'sec-ch-ua-platform': '"macOS"',
+      'sec-fetch-dest': 'empty', 'sec-fetch-mode': 'cors', 'sec-fetch-site': 'same-site'}
+NQ_DOWN = {'n': 0}      # 连续超时的次数：到 8 次就认为纳斯达克这次不回应了，后面直接跳过，改用备用数据，免得整个更新超时被取消
 
 def _yahoo_bars(sym, day):
     """雅虎财经的 5 分钟线（纳斯达克取不到分时时的备用），返回 [(美东分钟数, 价格)]。"""
@@ -354,11 +360,18 @@ def _num(x):
         return 0.0
 
 def nq_json(url, tries=3):
+    if NQ_DOWN['n'] >= 8: return None
     for k in range(tries):
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers=NQ), timeout=30) as r:
-                return json.loads(r.read())
+                j = json.loads(r.read())
+            NQ_DOWN['n'] = 0
+            return j
         except Exception as e:
+            if isinstance(e, (TimeoutError, socket.timeout)) or 'timed out' in str(e):
+                NQ_DOWN['n'] += 1
+                if NQ_DOWN['n'] == 8: print('纳斯达克连续 8 次不回应：这次运行后面不再请求纳斯达克，改用 OCC + 雅虎的备用数据', flush=True)
+                if NQ_DOWN['n'] >= 8: return None
             if k == tries - 1 or getattr(e, 'code', 0) in (400, 404):
                 return None
             time.sleep((10 if getattr(e, 'code', 0) == 429 else 2) * (k + 1))
